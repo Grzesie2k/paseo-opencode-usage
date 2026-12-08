@@ -32,6 +32,11 @@ function formatTokens(tokens: number): string {
 
 export async function discover(path = dbPath()): Promise<UsageAccount[]> {
   if (!existsSync(path)) return [];
+  try {
+    await totalsSince(path, Date.now());
+  } catch {
+    return [];
+  }
   return [{ key: hashAccountKey(`${path}:local`), label: "OpenCode (local)", harness: "OpenCode", input: { dbPath: path } }];
 }
 
