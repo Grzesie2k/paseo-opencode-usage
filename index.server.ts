@@ -15,7 +15,7 @@ export default function contribute(server: PluginServerContext) {
     fetch: fetchBitropy,
   });
   server.registerUsageSource({
-    id: "copilot",
+    id: "opencode-copilot",
     label: "GitHub Copilot",
     input: copilotInput,
     discover: (scope) => (scope.kind === "global" ? discoverCopilot() : Promise.resolve([])),
