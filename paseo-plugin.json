@@ -1,0 +1,7 @@
+{
+  "id": "paseo-opencode-usage",
+  "media": [],
+  "requirements": { "paseo": ">=0.9.2" },
+  "name": "OpenCode usage",
+  "description": "Shows Bitropy, GitHub Copilot and LiteLLM usage for OpenCode providers in the Usage panel"
+}
