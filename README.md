@@ -4,9 +4,9 @@ A [Paseo](https://paseo.sh) plugin that shows usage and budgets for OpenCode pro
 
 | Source | Shows | Reads from |
 | --- | --- | --- |
-| `bitropy` | Monthly router budget, per-budget spend and limit | Portal token in the OpenCode database (`opencode.db`) |
+| `opencode-bitropy` | Monthly router budget, per-budget spend and limit | Portal token in the OpenCode database (`opencode.db`) |
 | `opencode-copilot` | GitHub Copilot premium quota | Copilot login in OpenCode's `auth.json` |
-| `litellm` | LiteLLM proxy budget | Provider API keys in OpenCode's `auth.json` and base URLs in `opencode.jsonc` |
+| `opencode-litellm` | LiteLLM proxy budget | Provider API keys in OpenCode's `auth.json` and base URLs in `opencode.jsonc` |
 
 Each source discovers its own accounts and shows nothing when no matching login exists.
 

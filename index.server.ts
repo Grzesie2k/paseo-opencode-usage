@@ -8,7 +8,7 @@ import { discover as discoverLitellm, fetchUsage as fetchLitellm } from "./serve
 
 export default function contribute(server: PluginServerContext) {
   server.registerUsageSource({
-    id: "bitropy",
+    id: "opencode-bitropy",
     label: "Bitropy",
     input: bitropyInput,
     discover: (scope) => (scope.kind === "global" ? discoverBitropy() : Promise.resolve([])),
@@ -22,7 +22,7 @@ export default function contribute(server: PluginServerContext) {
     fetch: fetchCopilot,
   });
   server.registerUsageSource({
-    id: "litellm",
+    id: "opencode-litellm",
     label: "LiteLLM",
     input: litellmInput,
     discover: (scope) => (scope.kind === "global" ? discoverLitellm() : Promise.resolve([])),
