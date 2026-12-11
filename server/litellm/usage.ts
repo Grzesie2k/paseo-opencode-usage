@@ -7,6 +7,7 @@ import {
   type UsageAccount,
   type UsageReport,
 } from "@getpaseo/plugin/server/usage";
+import { formatUsd } from "../format.js";
 import type { Input } from "./input.js";
 import { authPath, readCandidates, readKey } from "./config.js";
 
@@ -99,17 +100,14 @@ export async function fetchUsage(
               tone: toneFromUsedPct(pct),
             }),
           ],
-    balances: [
-      {
-        id: "budget_usd",
-        label: "Budget",
-        used: spend,
-        remaining: limit === null ? null : Math.max(0, limit - spend),
-        limit,
-        unit: "usd",
-        tone: toneFromUsedPct(pct ?? 0),
-      },
-    ],
-    details: [],
+    // With a limit the window already draws the bar; a balance would repeat it.
+    balances:
+      limit === null
+        ? [{ id: "budget_usd", label: "Spent", used: spend, remaining: null, limit: null, unit: "usd", tone: "ok" }]
+        : [],
+    details:
+      limit === null
+        ? []
+        : [{ id: "spent", label: "Spent", value: `${formatUsd(spend)} / ${formatUsd(limit)}` }],
   };
 }

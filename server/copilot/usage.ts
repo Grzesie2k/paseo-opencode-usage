@@ -7,6 +7,7 @@ import {
   type UsageAccount,
   type UsageReport,
 } from "@getpaseo/plugin/server/usage";
+import { formatCount } from "../format.js";
 import type { Input } from "./input.js";
 import { authPath, PROVIDER, readToken } from "./config.js";
 
@@ -92,17 +93,11 @@ export async function fetchUsage(
         tone: toneFromUsedPct(pct),
       }),
     ],
-    balances: [
-      {
-        id: "premium_credits",
-        label: "Premium credits",
-        used,
-        remaining: Math.max(0, remaining),
-        limit: quota.entitlement,
-        unit: "credits",
-        tone: toneFromUsedPct(pct),
-      },
+    balances: [],
+    // The window already draws the quota bar; a balance would repeat it.
+    details: [
+      { id: "used", label: "Premium credits", value: `${formatCount(used)} / ${formatCount(quota.entitlement)}` },
+      ...(data.copilot_plan ? [{ id: "plan", label: "Plan", value: data.copilot_plan }] : []),
     ],
-    details: data.copilot_plan ? [{ id: "plan", label: "Plan", value: data.copilot_plan }] : [],
   };
 }

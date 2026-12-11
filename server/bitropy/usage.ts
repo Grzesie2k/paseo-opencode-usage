@@ -7,6 +7,7 @@ import {
   type UsageAccount,
   type UsageReport,
 } from "@getpaseo/plugin/server/usage";
+import { formatUsd } from "../format.js";
 import type { Input } from "./input.js";
 import { dbPath, readLogins } from "./config.js";
 
@@ -28,6 +29,11 @@ const responseSchema = z.union([z.object({ data: bodySchema }).transform((r) => 
 function durationDays(duration: string | null | undefined): string | undefined {
   if (duration === "monthly") return undefined;
   return duration?.match(/^(\d+)d$/)?.[1];
+}
+
+function scopeLabel(scope: string): string {
+  const name = scope.replace(/_/g, " ");
+  return `${name.charAt(0).toUpperCase()}${name.slice(1)} budget`;
 }
 
 const REFRESH_SKEW_MS = 30_000;
@@ -85,19 +91,24 @@ export async function fetchUsage(input: Input, fetchApi: typeof fetch = fetch): 
   return {
     status: "available",
     windows,
-    balances: sorted.map((b, i) => {
+    // The window already draws the main budget's bar, so only the other budgets become balances.
+    balances: sorted.slice(windows.length).map((b, i) => {
       const limit = b.max_budget > 0 ? b.max_budget : null;
       const pct = limit === null ? 0 : (b.current_spend / limit) * 100;
       return {
-        id: `budget_usd_${i}`,
-        label: b.scope,
+        id: `budget_usd_${i + windows.length}`,
+        label: scopeLabel(b.scope),
         used: b.current_spend,
         remaining: limit === null ? null : Math.max(0, b.remaining ?? limit - b.current_spend),
         limit,
         unit: "usd" as const,
+        resetsAt: b.cycle_ends_at ?? null,
         tone: toneFromUsedPct(pct),
       };
     }),
-    details: [],
+    details:
+      main && windows.length > 0
+        ? [{ id: "spent", label: "Spent", value: `${formatUsd(main.current_spend)} / ${formatUsd(main.max_budget)}` }]
+        : [],
   };
 }
