@@ -4,8 +4,8 @@ A [Paseo](https://paseo.sh) plugin that shows usage and budgets for OpenCode pro
 
 | Source | Shows | Reads from |
 | --- | --- | --- |
-| `opencode-bitropy` | Monthly router budget, per-budget spend and limit | Portal token in the OpenCode database (`opencode.db`) |
-| `opencode-copilot` | GitHub Copilot premium quota | Copilot login in OpenCode's `auth.json` |
+| `opencode-bitropy` | Monthly router budget, per-budget spend and limit | Portal URL and API key from the plugin settings |
+| `opencode-copilot` | GitHub Copilot premium quota | Copilot login in OpenCode (`auth.json` or the `credential` table of `opencode.db`) |
 | `opencode-local` | Cost and tokens for today, the last 7 days and the last 30 days, across all providers | Session totals in the OpenCode database (`opencode.db`) |
 | `opencode-litellm` | LiteLLM proxy budget | Provider API keys in OpenCode's `auth.json` and base URLs in `opencode.jsonc` |
 
@@ -15,30 +15,34 @@ Each source discovers its own accounts and shows nothing when no matching login 
 
 ### Bitropy
 
-- Reads the active credential that carries a portal token from `~/.local/share/opencode/opencode.db` (or `$XDG_DATA_HOME/opencode/opencode.db`) with the `sqlite3` CLI in read-only mode.
-- Detects the portal from the token's `iss` claim. If the token is not a JWT, it falls back to `OPENCODE_BITROPY_AUTH_PORTAL_URL` or `BITROPY_AUTH_PORTAL_URL`.
-- Calls `GET /api/v1/llm-router/me/usage` on that portal.
+Calls `GET <portal URL>/api/v1/llm-router/me/usage` with your API key as a bearer token. Create the key at `<portal URL>/dashboard/api-keys`, then set the portal URL and the key under **Settings → OpenCode usage → Bitropy**. Both are required; the source shows nothing until they are set.
+
+The key is stored in the plugin's host settings, not encrypted. When the portal answers 401 or 403 (key revoked or deleted) the source shows as unavailable until you enter a new key.
+
+### Enabling providers
+
+**Settings → OpenCode usage** lists every provider as a tile. Disable one to drop it from the Usage panel; enabling one asks for its settings first. File locations (OpenCode database, auth file) default to the OpenCode data directory when left empty, and `~/` is expanded. All providers are enabled by default.
 
 ### GitHub Copilot
 
-Uses the Copilot token OpenCode stores in `auth.json` to query the Copilot quota.
+Uses the Copilot token OpenCode stores (in `auth.json`, or in the `credential` table of `opencode.db` for newer OpenCode) to query the Copilot quota.
 
 ### LiteLLM
 
-Finds providers with an explicit `baseURL` in `~/.config/opencode/opencode.jsonc`, or in `~/.config/litellm-usage/config.json`, and queries `/user/info` with the provider key from `auth.json`.
+Finds providers with an explicit `baseURL` in `~/.config/opencode/opencode.jsonc`, or in `~/.config/litellm-usage/config.json`, and queries `/user/info` with the provider key from `auth.json` (or the `credential` table of `opencode.db`).
 
 ### Local usage
 
-Sums the `cost` and token columns of the `session` table in `opencode.db` (read-only, a few milliseconds). A session counts toward the day it was last updated.
+Sums the `cost` and token columns of the `session_v2` table (or the legacy `session` table on older OpenCode) in `opencode.db` (read-only, a few milliseconds). A session counts toward the day it was last updated.
 
-### Tokens
+### Credentials
 
-The plugin never refreshes or writes credentials. OpenCode owns the logins, so an expired token shows as unavailable until OpenCode renews it.
+No source writes credentials. Copilot and LiteLLM read OpenCode's `auth.json`; Bitropy uses the API key you enter in the settings.
 
 ## Requirements
 
-- Paseo `>= 0.9.2`
-- `sqlite3` on `PATH` (Bitropy source)
+- Paseo `>= 0.15.1`
+- `sqlite3` on `PATH` (local source)
 - A logged-in OpenCode provider for each source you want to see
 
 ## Install

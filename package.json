@@ -2,14 +2,30 @@
   "name": "paseo-opencode-usage",
   "private": true,
   "version": "0.0.0",
-  "files": ["paseo-plugin.json", "index.server.ts", "server/"],
-  "scripts": { "typecheck": "tsc --noEmit" },
-  "devDependencies": {
-    "@getpaseo/plugin": "0.14.0",
-    "typescript": "^5.9.3",
-    "zod": "^4.4.3",
-    "@types/node": "^20.9.0"
+  "files": [
+    "paseo-plugin.json",
+    "index.client.tsx",
+    "index.server.ts",
+    "client/",
+    "server/",
+    "shared/",
+    "icons/",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.client.json"
   },
-  "description": "Paseo usage sources for OpenCode providers: Bitropy, GitHub Copilot and LiteLLM",
-  "license": "MIT"
+  "devDependencies": {
+    "@getpaseo/plugin": "^0.15.1",
+    "@types/node": "^22.20.8",
+    "@types/react": "~19.2.0",
+    "react": "^19.2.3",
+    "react-native": "^0.81.5",
+    "typescript": "^5.9.3",
+    "zod": "^4.4.3"
+  },
+  "description": "Paseo usage sources for OpenCode providers: Bitropy, GitHub Copilot, LiteLLM and local OpenCode sessions",
+  "license": "MIT",
+  "type": "module"
 }

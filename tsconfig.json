@@ -16,7 +16,11 @@
     "allowSyntheticDefaultImports": true
   },
   "include": [
-    "**/*.ts",
-    "**/*.tsx"
+    "**/*.ts"
+  ],
+  "exclude": [
+    "node_modules",
+    "client",
+    "index.client.tsx"
   ]
 }

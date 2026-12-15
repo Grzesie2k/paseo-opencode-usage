@@ -2,7 +2,7 @@ import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import { promisify } from "node:util";
 import { hashAccountKey, type UsageAccount, type UsageReport } from "@getpaseo/plugin/server/usage";
-import { dbPath } from "../bitropy/config.js";
+import { dbPath } from "../opencode-db.js";
 import type { Input } from "./input.js";
 
 const run = promisify(execFile);
@@ -10,12 +10,21 @@ const DAY_MS = 86_400_000;
 
 type Totals = { cost: number; tokens: number };
 
-function sumSince(since: number): string {
-  return `select round(coalesce(sum(cost), 0), 4) as cost, coalesce(sum(tokens_input + tokens_output + tokens_reasoning + tokens_cache_read + tokens_cache_write), 0) as tokens from session where time_updated >= ${Math.trunc(since)}`;
+// Newer OpenCode keeps sessions in session_v2 (a superset of the legacy session table).
+function sumSince(table: string, since: number): string {
+  return `select round(coalesce(sum(cost), 0), 4) as cost, coalesce(sum(tokens_input + tokens_output + tokens_reasoning + tokens_cache_read + tokens_cache_write), 0) as tokens from ${table} where time_updated >= ${Math.trunc(since)}`;
 }
 
-async function totalsSince(path: string, since: number): Promise<Totals> {
-  const { stdout } = await run("sqlite3", ["-readonly", "-json", path, sumSince(since)], {
+async function sessionTable(path: string): Promise<string> {
+  const { stdout } = await run("sqlite3", ["-readonly", path, "select name from sqlite_master where type='table' and name='session_v2'"], {
+    timeout: 10_000,
+    maxBuffer: 1 << 10,
+  });
+  return stdout.trim() === "session_v2" ? "session_v2" : "session";
+}
+
+async function totalsSince(path: string, table: string, since: number): Promise<Totals> {
+  const { stdout } = await run("sqlite3", ["-readonly", "-json", path, sumSince(table, since)], {
     timeout: 10_000,
     maxBuffer: 1 << 16,
   });
@@ -33,7 +42,7 @@ function formatTokens(tokens: number): string {
 export async function discover(path = dbPath()): Promise<UsageAccount[]> {
   if (!existsSync(path)) return [];
   try {
-    await totalsSince(path, Date.now());
+    await totalsSince(path, await sessionTable(path), Date.now());
   } catch {
     return [];
   }
@@ -43,10 +52,11 @@ export async function discover(path = dbPath()): Promise<UsageAccount[]> {
 export async function fetchUsage(input: Input): Promise<UsageReport> {
   const now = new Date();
   const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const table = await sessionTable(input.dbPath);
   const [d1, d7, d30] = await Promise.all([
-    totalsSince(input.dbPath, midnight),
-    totalsSince(input.dbPath, now.getTime() - 7 * DAY_MS),
-    totalsSince(input.dbPath, now.getTime() - 30 * DAY_MS),
+    totalsSince(input.dbPath, table, midnight),
+    totalsSince(input.dbPath, table, now.getTime() - 7 * DAY_MS),
+    totalsSince(input.dbPath, table, now.getTime() - 30 * DAY_MS),
   ]);
   const detail = (id: string, label: string, t: Totals) => ({
     id,
