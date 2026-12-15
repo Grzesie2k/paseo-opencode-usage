@@ -14,7 +14,8 @@
     "LICENSE"
   ],
   "scripts": {
-    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.client.json"
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.client.json",
+    "test": "node --experimental-strip-types --import ./test/register.mjs --test \"test/**/*.test.ts\""
   },
   "devDependencies": {
     "@getpaseo/plugin": "^0.15.1",
