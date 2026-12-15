@@ -29,7 +29,7 @@ Uses the Copilot token OpenCode stores (in `auth.json`, or in the `credential` t
 
 ### LiteLLM
 
-Finds providers with an explicit `baseURL` in `~/.config/opencode/opencode.jsonc`, or in `~/.config/litellm-usage/config.json`, and queries `/user/info` with the provider key from `auth.json`.
+Finds providers with an explicit `baseURL` in `~/.config/opencode/opencode.jsonc`, or in `~/.config/litellm-usage/config.json`, and queries `/user/info` with the provider key from `auth.json` (or the `credential` table of `opencode.db`).
 
 ### Local usage
 

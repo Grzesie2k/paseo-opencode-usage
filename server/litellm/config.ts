@@ -1,6 +1,10 @@
+import { execFile } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import { promisify } from "node:util";
+
+const run = promisify(execFile);
 
 export interface Candidate {
   provider: string;
@@ -85,7 +89,26 @@ export async function readCandidates(env: NodeJS.ProcessEnv = process.env): Prom
   return [...found.values()];
 }
 
+// Newer OpenCode keeps logins in the credential table of opencode.db instead of auth.json.
+async function readDbKey(authFile: string, provider: string): Promise<string | null> {
+  try {
+    const { stdout } = await run(
+      "sqlite3",
+      [
+        "-readonly",
+        join(dirname(authFile), "opencode.db"),
+        `select json_extract(value, '$.key') from credential where integration_id = '${provider.replace(/'/g, "''")}' and json_extract(value, '$.type') = 'key' order by active desc, time_updated desc limit 1`,
+      ],
+      { timeout: 10_000, maxBuffer: 1 << 12 },
+    );
+    return stdout.trim() || null;
+  } catch {
+    return null;
+  }
+}
+
 export async function readKey(path: string, provider: string): Promise<string | null> {
   const entry = asRecord((await readJson(path))[provider]);
-  return typeof entry.key === "string" && entry.key.trim() ? entry.key.trim() : null;
+  if (typeof entry.key === "string" && entry.key.trim()) return entry.key.trim();
+  return readDbKey(path, provider);
 }
