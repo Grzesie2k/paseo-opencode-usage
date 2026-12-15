@@ -9,7 +9,8 @@ import {
 } from "@getpaseo/plugin/server/usage";
 import { formatUsd } from "../format.js";
 import type { Input } from "./input.js";
-import { dbPath, readLogins } from "./config.js";
+import { fetchBudgets, normalizeEndpoint } from "./portal.js";
+
 
 const money = z.union([z.string(), z.number()]).transform(Number).pipe(z.number().finite());
 
@@ -36,34 +37,34 @@ function scopeLabel(scope: string): string {
   return `${name.charAt(0).toUpperCase()}${name.slice(1)} budget`;
 }
 
-const REFRESH_SKEW_MS = 30_000;
-
-function isStale(expiresAt: number | undefined): boolean {
-  return expiresAt !== undefined && expiresAt * 1000 <= Date.now() + REFRESH_SKEW_MS;
+export interface Connection {
+  endpoint: string;
+  apiKey: string;
 }
 
-export async function discover(path = dbPath()): Promise<UsageAccount[]> {
-  return (await readLogins(path)).filter((login) => login.portalUrl).map((login) => ({
-    key: hashAccountKey(`${path}:bitropy:${login.credentialId}`),
-    label: login.email ? `Bitropy (${login.email})` : "Bitropy",
-    harness: "OpenCode",
-    input: { dbPath: path, credentialId: login.credentialId },
-  }));
+export type ConnectionProvider = () => Promise<Connection>;
+
+export async function discover(getConnection: ConnectionProvider): Promise<UsageAccount[]> {
+  const { endpoint, apiKey } = await getConnection();
+  if (!endpoint.trim() || !apiKey.trim()) return [];
+  return [
+    {
+      key: hashAccountKey(`bitropy:${normalizeEndpoint(endpoint)}`),
+      label: "Bitropy",
+      harness: "OpenCode",
+      input: { endpoint: normalizeEndpoint(endpoint) },
+    },
+  ];
 }
 
-export async function fetchUsage(input: Input, fetchApi: typeof fetch = fetch): Promise<UsageReport> {
-  const [login] = await readLogins(input.dbPath, input.credentialId);
-  if (!login) throw new Error("Bitropy login no longer exists");
-  // OpenCode owns token refresh; refreshing here could rotate the token out from under it.
-  if (isStale(login.expiresAt)) return unavailable({ kind: "rejected", status: 401, refreshedBy: "opencode" });
-
-  if (!login.portalUrl) throw new Error("Portal URL could not be determined");
-  const response = await fetchApi(`${login.portalUrl}/api/v1/llm-router/me/usage`, {
-    headers: { Authorization: `Bearer ${login.accessToken}`, Accept: "application/json" },
-    signal: AbortSignal.timeout(15_000),
-  });
-  if (response.status === 401 || response.status === 403)
-    return unavailable({ kind: "rejected", status: response.status, refreshedBy: "opencode" });
+export async function fetchUsage(input: Input, getConnection: ConnectionProvider, fetchApi: typeof fetch = fetch): Promise<UsageReport> {
+  const { endpoint, apiKey } = await getConnection();
+  if (!apiKey.trim()) throw new Error("Bitropy API key is not set");
+  // A stale account must never receive a key that was saved for another portal.
+  if (normalizeEndpoint(endpoint) !== normalizeEndpoint(input.endpoint)) throw new Error("Bitropy portal URL changed; waiting for refresh");
+  const response = await fetchBudgets(input.endpoint, apiKey.trim(), fetchApi);
+  // Revoked or deleted key: the user has to create a new one.
+  if (response.status === 401 || response.status === 403) return unavailable({ kind: "rejected", status: response.status, refreshedBy: "user" });
   if (!response.ok) throw new Error(`Bitropy usage API returned ${response.status}`);
 
   const budgets = responseSchema.parse(await response.json()).budgets;
