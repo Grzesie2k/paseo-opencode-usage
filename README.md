@@ -1,5 +1,7 @@
 # paseo-opencode-usage
 
+See how much of your LLM budget and quota you have used. A [Paseo](https://paseo.sh) plugin that adds OpenCode usage and budgets to the Usage panel. [OpenCode](https://opencode.ai) is a terminal AI coding agent; [Bitropy](#bitropy) is an LLM router/proxy with per-budget spend limits, and one of the sources below reads its budget API.
+
 A [Paseo](https://paseo.sh) plugin that shows usage and budgets for OpenCode providers in the Usage panel. One plugin, four sources:
 
 | Source | Shows | Reads from |
@@ -35,9 +37,16 @@ Finds providers with an explicit `baseURL` in `~/.config/opencode/opencode.jsonc
 
 Sums the `cost` and token columns of the `session_v2` table (or the legacy `session` table on older OpenCode) in `opencode.db` (read-only, a few milliseconds). A session counts toward the day it was last updated.
 
-### Credentials
+### Security and credentials
 
-No source writes credentials. Copilot and LiteLLM read OpenCode's `auth.json`; Bitropy uses the API key you enter in the settings.
+The plugin reads credentials that OpenCode keeps locally (`auth.json`, or the `credential` table of `opencode.db`) and, for Bitropy, the API key you type into the plugin settings. Nothing is written back, and the plugin does not log them. Each credential is sent only to the endpoint of the source that needs it:
+
+- Bitropy API key: the portal URL you configured (must be `https://`).
+- GitHub Copilot token: `https://api.github.com/copilot_internal/user`.
+- LiteLLM provider key: the `baseURL` configured for that provider in your OpenCode or LiteLLM config.
+- The local source reads `opencode.db` with `sqlite3` and makes no network calls.
+
+The Bitropy key is stored in the plugin's host settings, not encrypted, so use a key you can revoke. Plugins run unsandboxed in Paseo; read the code before installing.
 
 ## Requirements
 
